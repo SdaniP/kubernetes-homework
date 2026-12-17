@@ -1,0 +1,61 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: nginx-config
+  namespace: {{ .Release.Namespace }}
+data:
+  nginx.conf: |
+    server {
+        listen 80;
+        server_name _;
+        location / {
+            root /usr/share/nginx/html;
+            index index.html;
+        }
+        location /api/ {
+            proxy_pass http://python-backend:{{ .Values.python.service.port }};
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+        }
+        location /health {
+            proxy_pass http://python-backend:{{ .Values.python.service.port }}/health;
+            proxy_set_header Host $host;
+        }
+    }
+  index.html: |
+    <!DOCTYPE html>
+    <html lang="hu">
+    <head>
+        <meta charset="UTF-8">
+        <title>Kubernetes Two-Tier Web Application (Helm)</title>
+        <style>
+            body { font-family: Arial, sans-serif; max-width: 720px; margin: 40px auto; padding: 0 20px; }
+            button { padding: 10px 16px; margin: 6px 4px; cursor: pointer; font-size: 14px; }
+            pre { background: #f4f4f4; padding: 14px; border-radius: 6px; overflow-x: auto; }
+        </style>
+    </head>
+    <body>
+        <h1>Kubernetes Two-Tier Web Application (MEPG2W - Helm)</h1>
+        <p>Nginx Reverse Proxy + Python Flask Backend</p>
+        <div>
+            <button onclick="callApi('/api/message')">GET /api/message</button>
+            <button onclick="callApi('/api/info')">GET /api/info</button>
+            <button onclick="callApi('/api/compute?seconds=5')">GET /api/compute (5s)</button>
+            <button onclick="callApi('/health')">GET /health</button>
+        </div>
+        <h3>Válasz:</h3>
+        <pre id="output">Kattints egy gombra...</pre>
+        <script>
+            async function callApi(path) {
+                const out = document.getElementById('output');
+                out.textContent = 'Kérés folyamatban: ' + path + ' ...';
+                try {
+                    const res = await fetch(path);
+                    out.textContent = JSON.stringify(await res.json(), null, 2);
+                } catch (err) {
+                    out.textContent = 'Hiba: ' + err;
+                }
+            }
+        </script>
+    </body>
+    </html>
